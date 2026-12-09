@@ -2,7 +2,7 @@
 
 Página para leer los exports del reloj de huella de Delorenzi y ver, por empleado y por día, el ingreso, la salida y las horas trabajadas, con el acumulado histórico por mes.
 
-Se usa desde GitHub Pages: https://federicowag.github.io/relojdelorenzi/
+Se usa desde GitHub Pages: https://federicowag.github.io/RELOJDELORENZI/
 
 ## Cómo se usa
 
