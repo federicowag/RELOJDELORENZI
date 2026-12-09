@@ -1,0 +1,7 @@
+# Exports del reloj y datos de empleados: no se suben a este repo público.
+*.TXT
+*.txt
+*.dat
+*.xls
+*.xlsx
+historial-inicial.json

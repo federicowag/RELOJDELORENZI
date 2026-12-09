@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control de Asistencia · Delorenzi</title>
+<meta name="claude:search" content="Control de asistencia del reloj de huella de Delorenzi. Se carga el export de texto del reloj y la página muestra ingreso, salida y horas por empleado y por día, el acumulado histórico por mes y los avisos de exceso de horas o marcas incompletas. Tabla densa con encabezado azul, filtros, pestañas y descarga a Excel. Planilla de fichadas, registro horario.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo diaria, precisa y calma; densidad de planilla.
+   IDEA: la planilla de fichadas de la empresa, con su banda de color propia (azul Delorenzi) para no confundirla con la de LIFA.
+   PICTURE: la tabla de horarios es la pieza principal; los estados se leen con íconos y etiquetas, no con barras laterales.
+   COLOUR and TYPE: banda azul profundo, fondo gris frío, ámbar y rojo solo para avisos; IBM Plex Sans para todo, Plex Mono para horas, Plex Condensed solo en títulos.
+   LAYOUT: banda con título y acciones, pestañas, filtros en línea, franja de indicadores, tabla con encabezado fijo. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f2f4f8, #0d121a);
+  --surface: light-dark(#ffffff, #151c27);
+  --ink: light-dark(#131b2a, #e6eaf1);
+  --muted: light-dark(#566073, #9aa5b5);
+  --line: light-dark(#dde2ea, #273142);
+  --ctl: light-dark(#848d9c, #6b7687);
+  --accent: light-dark(#24489c, #8fabf0);
+  --accent-ink: light-dark(#ffffff, #0a1430);
+  --accent-soft: light-dark(#e5ebf8, #1a2747);
+  --shell: light-dark(#162a5c, #192c5e);
+  --shell-ink: light-dark(#f4f6fb, #eef2fb);
+  --shell-muted: light-dark(#b8c3dd, #b3bfdc);
+  --shell-line: rgb(255 255 255 / .3);
+  --warn: light-dark(#8a5200, #f1b552);
+  --warn-bg: light-dark(#fff1d4, #352610);
+  --crit: light-dark(#b3261e, #ff8b81);
+  --crit-bg: light-dark(#fde6e3, #3a1916);
+  --group-bg: light-dark(#edf0f6, #1b2331);
+  --scrim: rgb(9 14 24 / .5);
+  --shadow: 0 12px 36px rgb(9 14 24 / .28);
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+/* El visor puede fijar data-theme; el botón de tema (data-modo) gana sobre todo. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+html:root[data-modo="claro"] { color-scheme: light; }
+html:root[data-modo="oscuro"] { color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+html { scrollbar-color: var(--ctl) transparent; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font-body); }
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 20px; }
+@media (max-width: 480px) { .wrap { padding: 0 16px; } }
+
+/* Banda superior: el color de la empresa */
+header.top { background: var(--shell); color: var(--shell-ink); }
+header.top .wrap { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; padding-top: 20px; padding-bottom: 18px; }
+h1 { font: 600 28px/1.1 var(--font-display); margin: 0; text-wrap: balance; }
+h1 .emp { white-space: nowrap; }
+@media (max-width: 600px) { h1 .sep { display: none; } h1 .emp { display: block; } }
+#sub { margin: 6px 0 0; color: var(--shell-muted); font-size: 13px; }
+header.top :focus-visible { outline-color: var(--shell-ink); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; border: 1px solid var(--line); background: var(--surface); padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+a.btn { text-decoration: none; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.1); }
+.btn.small { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.btn[disabled] { opacity: .55; cursor: default; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+header.top .btn { background: transparent; border-color: var(--shell-line); color: var(--shell-ink); }
+header.top .btn:hover { border-color: var(--shell-ink); background: rgb(255 255 255 / .08); }
+header.top .btn.primary { background: var(--shell-ink); color: var(--shell); border-color: var(--shell-ink); }
+header.top .btn.primary:hover { filter: none; background: #fff; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.over { color: var(--warn); font-size: 12px; font-weight: 600; margin-left: 4px; }
+
+nav.tabs { background: var(--surface); border-bottom: 1px solid var(--line); }
+nav.tabs .wrap { display: flex; gap: 4px; overflow-x: auto; }
+nav.tabs button { border: 0; background: none; min-height: 44px; padding: 10px 14px; cursor: pointer; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; white-space: nowrap; }
+nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+nav.tabs button:hover { color: var(--ink); }
+nav.tabs button:focus-visible { outline-offset: -2px; }
+.badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
+.badge:empty { display: none; }
+
+#banners { display: grid; gap: 8px; }
+#banners:not(:empty) { padding-top: 14px; }
+.banner { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+.banner.info { border-color: var(--accent); background: var(--accent-soft); }
+.banner.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.banner p { margin: 0; max-width: 60ch; }
+
+main.wrap { padding-top: 18px; padding-bottom: 48px; }
+section[hidden] { display: none; }
+
+/* Filtros: una fila de controles sobre el fondo, sin caja propia */
+.filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; }
+.field { display: grid; gap: 4px; }
+.field > label, .field > .lbl { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.field select, .field input[type="date"] { min-height: 36px; border: 1px solid var(--ctl); background: var(--surface); border-radius: 6px; padding: 6px 8px; min-width: 160px; }
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 2px; cursor: pointer; user-select: none; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.seg { display: inline-flex; }
+.seg button { min-height: 36px; border: 1px solid var(--ctl); background: var(--surface); padding: 6px 12px; cursor: pointer; }
+.seg button:first-child { border-radius: 6px 0 0 6px; }
+.seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.spacer { flex: 1; }
+
+/* Indicadores: una franja dividida, no tarjetas sueltas */
+.stats { display: flex; flex-wrap: wrap; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 18px 0 6px; }
+.stat { flex: 1 1 160px; background: var(--surface); padding: 10px 16px 12px; }
+.stat .k { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.stat .v { font: 600 22px/1.25 var(--font-body); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stat .v .muted { font-weight: 500; }
+.stat.alert .v { color: var(--warn); }
+
+.tablebox { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
+@media (min-width: 720px) { .tablebox.tall { max-height: calc(100vh - 150px); } }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
+thead th { position: sticky; top: 0; background: var(--surface); font-size: 12.5px; color: var(--muted); font-weight: 600; z-index: 1; box-shadow: inset 0 -1px 0 var(--line); }
+thead th.sortable { cursor: pointer; }
+thead th.sortable:hover { color: var(--ink); }
+thead th .arrow { display: inline-block; width: 12px; height: 12px; margin-left: 4px; vertical-align: -1px; }
+td.num, th.num { text-align: right; }
+.mono { font-family: var(--font-mono); font-size: 13px; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+tr.group td { background: var(--group-bg); font-weight: 600; padding-top: 9px; padding-bottom: 9px; }
+tr.group .meta { font-weight: 400; color: var(--muted); margin-left: 10px; }
+tr.row:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.st { display: inline-block; width: 15px; height: 15px; margin-right: 6px; vertical-align: -3px; }
+.st.warn { color: var(--warn); }
+.st.crit { color: var(--crit); }
+.st.none { visibility: hidden; }
+.miss { color: var(--warn); font-style: italic; font-family: var(--font-body); font-size: 13px; }
+.stick { position: sticky; left: 0; background: var(--surface); z-index: 2; }
+thead th.stick { z-index: 3; }
+tr.row:hover td.stick { background: var(--surface); }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12.5px; font-weight: 500; margin-right: 4px; }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip.crit { background: var(--crit-bg); color: var(--crit); }
+.chip.info { background: var(--accent-soft); color: var(--accent); }
+.name-pending { font-style: italic; color: var(--muted); }
+tfoot td { font-weight: 600; border-top: 2px solid var(--line); border-bottom: 0; position: sticky; bottom: 0; background: var(--surface); }
+td.heat { text-align: right; }
+.empty { padding: 40px 20px; text-align: center; color: var(--muted); }
+.empty strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: 22px 0 10px; }
+.toolbar h2 { font: 600 19px/1.2 var(--font-display); margin: 0; }
+.toolbar p { margin: 0; }
+.note { color: var(--muted); font-size: 13px; margin: 12px 2px 0; max-width: 60ch; text-wrap: pretty; }
+.more { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center; padding: 12px; border-top: 1px solid var(--line); }
+
+input.name { min-height: 34px; border: 1px solid var(--ctl); background: var(--surface); border-radius: 6px; padding: 5px 8px; width: 260px; max-width: 60vw; }
+::placeholder { color: var(--muted); opacity: 1; }
+.saved { color: var(--accent); font-size: 12.5px; margin-left: 6px; }
+
+.cov { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.covcard { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px 12px; }
+.covcard .m { font-weight: 600; }
+.daystrip { display: grid; grid-template-columns: repeat(31, 1fr); gap: 2px; margin-top: 8px; }
+.daystrip i { height: 10px; border-radius: 2px; background: var(--line); }
+.daystrip i.on { background: var(--accent); }
+.daystrip i.off { background: transparent; }
+
+/* Diálogo de revisión: <dialog> nativo (foco atrapado, Esc, fondo inerte) */
+dialog.modal { padding: 0; border: 0; background: transparent; color: inherit; width: min(680px, calc(100% - 32px)); max-width: none; margin: 6vh auto auto; overflow: visible; }
+dialog.modal::backdrop { background: var(--scrim); }
+.modal .card { background: var(--surface); border-radius: 10px; border: 1px solid var(--line); padding: 18px 20px; box-shadow: var(--shadow); max-height: 86vh; overflow-y: auto; }
+.modal h2 { font: 600 21px/1.2 var(--font-display); margin: 0 0 4px; }
+.modal ul { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 8px; }
+.modal li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.modal li.err { border-color: var(--crit); background: var(--crit-bg); color: var(--crit); }
+.modal .row-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+#drop { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 3px dashed var(--accent); display: flex; align-items: center; justify-content: center; font: 600 22px var(--font-display); color: var(--ink); pointer-events: none; }
+#drop[hidden] { display: none; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-weight: 500; z-index: 70; max-width: calc(100% - 32px); }
+#toast[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) { .btn, nav.tabs button, .seg button { transition: border-color .15s, color .15s, background-color .15s, filter .15s; } }
+
+/* Teléfono: controles de 44 px, campos de 16 px (sin zoom en iOS), filtros en dos columnas */
+@media (max-width: 600px) {
+  h1 { font-size: 25px; }
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters .spacer { display: none; }
+  .field select, .field input[type="date"], input.name { width: 100%; min-width: 0; font-size: 16px; }
+  .check { grid-column: 1 / -1; }
+  .stat { flex-basis: 140px; }
+}
+@media (pointer: coarse) {
+  .btn, .btn.small, .seg button, .field select, .field input[type="date"], .check, input.name { min-height: 44px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1>Control de Asistencia<span class="sep"> · </span><span class="emp">Delorenzi</span></h1>
+      <p id="sub">Reloj de huella · cargando historial…</p>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btnTema" type="button" aria-pressed="false">Modo oscuro</button>
+      <button class="btn" id="btnExportar" type="button" hidden title="Descarga un Excel con todo el historial: horarios, acumulado, resumen por mes y empleados">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M2 6h12M2 10h12M6 6v8"/></svg>
+        Exportar a Excel
+      </button>
+      <button class="btn primary" id="btnCargar" type="button">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 10.5v3h11v-3"/></svg>
+        Cargar export del reloj
+      </button>
+      <input type="file" id="fileInput" multiple accept=".txt,.dat,.csv,.xls,.xlsx" hidden>
+    </div>
+  </div>
+</header>
+<nav class="tabs" aria-label="Secciones">
+  <div class="wrap" role="tablist">
+    <button role="tab" id="t-horarios" data-tab="horarios" aria-controls="tab-horarios" aria-selected="true" tabindex="0">Horarios</button>
+    <button role="tab" id="t-acumulado" data-tab="acumulado" aria-controls="tab-acumulado" aria-selected="false" tabindex="-1">Acumulado histórico</button>
+    <button role="tab" id="t-empleados" data-tab="empleados" aria-controls="tab-empleados" aria-selected="false" tabindex="-1">Empleados<span class="badge" id="badgeNombres"></span></button>
+    <button role="tab" id="t-cargas" data-tab="cargas" aria-controls="tab-cargas" aria-selected="false" tabindex="-1">Cargas</button>
+  </div>
+</nav>
+<div class="wrap"><div id="banners"></div></div>
+<main class="wrap">
+  <section id="tab-horarios" role="tabpanel" aria-labelledby="t-horarios"></section>
+  <section id="tab-acumulado" role="tabpanel" aria-labelledby="t-acumulado" hidden></section>
+  <section id="tab-empleados" role="tabpanel" aria-labelledby="t-empleados" hidden></section>
+  <section id="tab-cargas" role="tabpanel" aria-labelledby="t-cargas" hidden></section>
+</main>
+<dialog class="modal" id="review" aria-labelledby="reviewTitle"><div class="card" id="reviewCard"></div></dialog>
+<div id="drop" hidden>Soltá el export del reloj para cargarlo</div>
+<div id="toast" role="status" hidden></div>
+
+<script src="local-store.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
